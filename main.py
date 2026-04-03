@@ -1,10 +1,10 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 app = FastAPI(
     title="RenewCred Verification Fee API",
-    description="Flat pricing verification fee calculator",
-    version="1.0"
+    description="Flat pricing verification fee calculator for carbon credit methodologies",
+    version="1.1"
 )
 
 # ------------------------------------------------
@@ -21,11 +21,19 @@ pricing_config = {
 }
 
 # ------------------------------------------------
-# Request Model
+# Request Model (UPDATED)
 # ------------------------------------------------
 class CalculationRequest(BaseModel):
-    methodology: str
-    expected_year: float
+    methodology: str = Field(
+        ...,
+        example="Solar Energy",
+        description="Selected carbon credit methodology"
+    )
+    expected_credits: float = Field(
+        ...,
+        example=50000,
+        description="Expected carbon credits issuance (in tonnes)"
+    )
 
 # ------------------------------------------------
 # Root Endpoint
@@ -42,26 +50,32 @@ def home():
 # ------------------------------------------------
 @app.post("/calculate")
 def calculate_fee(request: CalculationRequest):
-    
+
     if request.methodology not in pricing_config:
         raise HTTPException(status_code=400, detail="Invalid methodology")
 
-    if request.expected_year < 0:
-        raise HTTPException(status_code=400, detail="Tonnes cannot be negative")
+    if request.expected_credits < 0:
+        raise HTTPException(status_code=400, detail="Credits cannot be negative")
 
     price_per_tonne = pricing_config[request.methodology]
-    total_fee = request.expected_year * price_per_tonne
+    total_fee = request.expected_credits * price_per_tonne
 
     return {
         "methodology": request.methodology,
         "price_per_tonne": price_per_tonne,
-        "expected_tonnes": request.expected_year,
-        "total_fee": total_fee
+        "expected_credits": request.expected_credits,
+        "total_fee": total_fee,
+        "currency": "INR",
+        "unit": "per tonne"
     }
 
 # ------------------------------------------------
-# Optional: Pricing Table Endpoint
+# Pricing Table Endpoint
 # ------------------------------------------------
 @app.get("/pricing")
 def get_pricing():
-    return pricing_config
+    return {
+        "currency": "INR",
+        "unit": "per tonne",
+        "pricing": pricing_config
+    }
